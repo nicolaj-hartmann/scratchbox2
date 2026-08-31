@@ -926,15 +926,20 @@ static int cmd_start(const command_table_t *cmdp,
 			int cmd_argc, char *cmd_argv[])
 {
 	int	i;
+	int	cmd_idx = 1;
 
 	(void)cmdp;
 	(void)opts;
+	/* skip a "--" separator between "start" and the command
+	 * (the sb2 script always uses one) */
+	if ((cmd_argc > 2) && !strcmp(cmd_argv[cmd_idx], "--"))
+		cmd_idx++;
 	if (opts->opt_verbose) {
 		for (i = 0; i < cmd_argc-1; i++)
 			printf("%d: '%s'\n", i, cmd_argv[i+1]);
 	}
-	execvp(cmd_argv[1], cmd_argv+1);
-	fprintf(stderr,"%s could not be executed: %s\n",cmd_argv[1], strerror(errno));
+	execvp(cmd_argv[cmd_idx], cmd_argv+cmd_idx);
+	fprintf(stderr,"%s could not be executed: %s\n",cmd_argv[cmd_idx], strerror(errno));
 	return(1);
 }
 
@@ -1063,6 +1068,12 @@ int main(int argc, char *argv[])
 	/* check parameters */
 	if (optind >= argc)
 		usage_exit(opts.progname, "No command", 1, commands);
+
+	/* BSD getopt (macOS) does not skip a "--" separator like the
+	 * GNU one does; ignore it here so that
+	 * "sb2-show start -- command params" works everywhere. */
+	if (!strcmp(argv[optind], "--"))
+		optind++;
 
 	/* find the command. */
 	cmdp = commands;

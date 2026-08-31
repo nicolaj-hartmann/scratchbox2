@@ -71,7 +71,10 @@ static void initialize_server_address(void)
 	}
 	server_address.sun_family = AF_UNIX;
 	strcpy(server_address.sun_path, sock_path); /* it fits. */
-	server_addr_len = sizeof(sa_family_t) + sock_path_len + 1;
+	/* N.B. SUN_LEN(), not sizeof(sa_family_t)+len+1: on Darwin
+	 * sizeof(sa_family_t) is 1 (sa_len + sa_family), so the latter
+	 * would drop the string terminator from the address. */
+	server_addr_len = SUN_LEN(&server_address);
 	free(sock_path);
 }
 
@@ -112,10 +115,21 @@ void send_reply_to_client(struct sockaddr_un *client_address,
 	size_t reply_size)
 {
 	ssize_t	sent_msg_size;
+	int	saved_errno = errno;
 
 	sent_msg_size = sendto(server_socket, reply, reply_size, 0,
 		(struct sockaddr*)client_address,
-		sizeof(sa_family_t) + strlen(client_address->sun_path) + 1);
+		/* The client may have bound the socket with a truncated
+		 * address, so recompute the correct length here. strlen()
+		 * can not be trusted if the source address returned by
+		 * recvfrom() was not terminated within the copied bytes. */
+		SUN_LEN(client_address));
+	if (sent_msg_size < 0) {
+		fprintf(stderr, "sb2d: send_reply_to_client FAILED: %s "
+			"(dest='%s')\n",
+			strerror(errno), client_address->sun_path);
+	}
+	errno = saved_errno;
 	SB_LOG(SB_LOGLEVEL_DEBUG, "sendto => %d (%s)",
 		(int)sent_msg_size, client_address->sun_path);
 }
@@ -158,6 +172,14 @@ int receive_command_from_server_socket(struct sockaddr_un *client_address,
 			perror(progname);
 			return (RECEIVE_FAILED_TRY_AGAIN);
 		}
+		/* make sure that the source address is terminated, the
+		 * sender may have bound the socket with a truncated
+		 * address length */
+		if ((size_t)addrlen < sizeof(*client_address))
+			((char *)client_address)[addrlen] = '\0';
+		else
+			client_address->sun_path[
+				sizeof(client_address->sun_path) - 1] = '\0';
 		/* FIXME: If message is too small... */
 		return(RPC_COMMAND_RECEIVED);
 	}

@@ -250,8 +250,13 @@ static void catch_all_signals(void)
 static void read_env_vars_from_dir(const char *envdir)
 {
 	DIR	*ed;
+#ifdef __APPLE__
+	const char *ld_preload = "DYLD_INSERT_LIBRARIES";
+	const char *ld_lib_path = "DYLD_LIBRARY_PATH";
+#else
 	const char *ld_preload = "LD_PRELOAD";
 	const char *ld_lib_path = "LD_LIBRARY_PATH";
+#endif
 
 	DEBUG_MSG("read_env_vars_from_dir(%s)\n", envdir);
 
@@ -412,23 +417,28 @@ int main(int argc, char *argv[])
 			read_env_vars_from_dir(envdir);
 		}
 
-		/* set LD_PRELOAD, so that the binary started by execvp()
-		 * will be running in sb2'ed environment (depending on
-		 * the mapping mode & rules, it might not be possible
-		 * to execute 'sb2-monitor' in that environment)
+		/* set LD_PRELOAD/DYLD_INSERT_LIBRARIES, so that the binary
+		 * started by execvp() will be running in sb2'ed environment
+		 * (depending on the mapping mode & rules, it might not be
+		 * possible to execute 'sb2-monitor' in that environment)
 		*/
 		if (sbox_libsb2) {
-			char	*old_ld_preload = getenv("LD_PRELOAD");
+#ifdef __APPLE__
+			const char *preload_var = "DYLD_INSERT_LIBRARIES";
+#else
+			const char *preload_var = "LD_PRELOAD";
+#endif
+			char	*old_ld_preload = getenv(preload_var);
 			char	*new_ld_preload = NULL;
 
 			if (old_ld_preload) {
 				char	*p_libsb2 = strstr(old_ld_preload,
 					sbox_libsb2);
 
-				DEBUG_MSG("child: LD_PRELOAD was '%s'\n",
-						old_ld_preload);
+				DEBUG_MSG("child: %s was '%s'\n",
+					preload_var, old_ld_preload);
 				if (!p_libsb2) {
-					/* LD_PRELOAD is defined, but libsb2
+					/* it is defined, but libsb2
 					 * was not included. Add it now. */
 					if (asprintf(&new_ld_preload, "%s:%s",
 						old_ld_preload, sbox_libsb2) < 0) {
@@ -439,19 +449,19 @@ int main(int argc, char *argv[])
 					}
 				} /* else libsb2 seems to be already included */
 			} else {
-				/* LD_PRELOAD was not set. */
-				DEBUG_MSG("child: no previous LD_PRELOAD\n");
+				/* it was not set. */
+				DEBUG_MSG("child: no previous %s\n", preload_var);
 				new_ld_preload = sbox_libsb2;
 			}
 			if (new_ld_preload) {
-				/* need to set/modify LD_PRELOAD */
-				DEBUG_MSG("child: setting LD_PRELOAD to '%s'\n",
-					new_ld_preload);
-				setenv("LD_PRELOAD", new_ld_preload, 1);
+				/* need to set/modify the preload variable */
+				DEBUG_MSG("child: setting %s to '%s'\n",
+					preload_var, new_ld_preload);
+				setenv(preload_var, new_ld_preload, 1);
 			}
 		} else {
 			DEBUG_MSG("child: WARNING: "
-				"no '-L lib' option => LD_PRELOAD not set\n");
+				"no '-L lib' option => library not injected\n");
 		}
 
 		while (argv[optind] && strchr(argv[optind], '=')) {

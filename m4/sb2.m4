@@ -62,7 +62,14 @@ AC_DEFUN([LIBSB2_CONFIG],
     AC_SUBST([LIBSB2_SONAME_WEXT], [${LIBSB2_NAME}${LIBSB2_NAME_SUFFIX}])
 
     # full soname of libsb2 for building and during target initialization
-    AC_SUBST([LIBSB2_SONAME], [${LIBSB2_SONAME_WEXT}${DYNAMIC_LIB_SUFFIX}.${LIBSB2_SOVER}])
+    if test "$(uname -s)" = "Darwin"; then
+        # macOS: the preloaded library is installed as "libsb2.dylib"
+        # (no soname versioning); sb2-show dlopen()s it by this name.
+        LIBSB2_SONAME="${LIBSB2_SONAME_WEXT}${DYNAMIC_LIB_SUFFIX}"
+    else
+        LIBSB2_SONAME="${LIBSB2_SONAME_WEXT}${DYNAMIC_LIB_SUFFIX}.${LIBSB2_SOVER}"
+    fi
+    AC_SUBST([LIBSB2_SONAME])
     AC_DEFINE_UNQUOTED([LIBSB2_SONAME], ["${LIBSB2_SONAME}"], AC_PACKAGE_NAME preloader soname)
 
     AC_MSG_RESULT([${LIBSB2_SONAME}])

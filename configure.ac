@@ -245,6 +245,12 @@ esac
 
 
 DYNAMIC_LIB_SUFFIX='.so'
+if test "$(uname -s)" = "Darwin"; then
+	# The preloaded library is "libsb2.dylib" on macOS; see the
+	# LIBSB2_SONAME handling in m4/sb2.m4 (no soname versioning,
+	# sb2-show dlopen()s it by this exact name).
+	DYNAMIC_LIB_SUFFIX='.dylib'
+fi
 AC_DEFINE_UNQUOTED([DYNAMIC_LIB_SUFFIX], ["${DYNAMIC_LIB_SUFFIX}"], [Extension for dynamic libraries])
 
 

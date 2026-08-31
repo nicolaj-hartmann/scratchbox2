@@ -12,6 +12,24 @@ SBOX_LIBSB2_SONAME=@LIBSB2_SONAME@
 SBOX_LIBSB2_NAME=@LIBSB2_NAME@
 SBOX_LIBSB2_SOVER=@LIBSB2_SOVER@
 
+# Darwin compatibility: sb2 relies on GNU coreutils/sed behaviour
+# (readlink -f, sed --regexp-extended, etc.). Prefer the Homebrew GNU
+# userland when it is available.
+if [ "$(uname -s)" = "Darwin" ]; then
+	for _sb2_gnu_dir in \
+		/opt/homebrew/opt/coreutils/libexec/gnubin \
+		/opt/homebrew/opt/gnu-sed/libexec/gnubin \
+		/usr/local/opt/coreutils/libexec/gnubin \
+		/usr/local/opt/gnu-sed/libexec/gnubin
+	do
+		[ -d "$_sb2_gnu_dir" ] && PATH="$_sb2_gnu_dir:$PATH"
+	done
+	unset _sb2_gnu_dir
+	# libsb2 is injected via DYLD_INSERT_LIBRARIES, which needs an
+	# absolute path to the dylib (there is no ld.so.cache on Darwin)
+	SBOX_LIBSB2_SONAME=@libdir@/libsb2/libsb2.dylib
+fi
+
 # Show version.
 # (called to process a command-line option)
 show_version()
@@ -682,7 +700,9 @@ write_ld_library_path_replacement_to_exec_config()
 	fi
 
 	# Find all directories that are used in the ld.so cache file:
-	if [ -x $rootdir/sbin/ldconfig ]; then
+	# N.B. skipped on Darwin: sbin/ldconfig is a target ELF binary and
+	# cannot be executed on a macOS host (there is no qemu-user either).
+	if [ -x $rootdir/sbin/ldconfig ] && [ "$(uname -s)" != "Darwin" ]; then
 		# print contents of the cache, take destination
 		# names (the part after "=>"), drop file names (leave
 		# directory names, and remove duplicates:
@@ -1688,6 +1708,14 @@ SBOX_LIBDIR=@libdir@
 SBOX_LIBSB2DIR=@libdir@/libsb2
 SBOX_DATADIR=@datadir@
 SBOX_WORKDIR=$(readlink -f "$PWD")
+
+if [ "$(uname -s)" = "Darwin" ]; then
+	# let dlopen("libsb2.dylib") locate the preloaded library
+	if [ -d "$SBOX_LIBSB2DIR" ]; then
+		DYLD_LIBRARY_PATH="$SBOX_LIBSB2DIR${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"
+		export DYLD_LIBRARY_PATH
+	fi
+fi
 SBOX_ROOT_SIMULATION=""
 SBOX_MODE_SPECIFIC_OPTIONS=""
 OPT_CLONE_TARGET_ROOT="n"

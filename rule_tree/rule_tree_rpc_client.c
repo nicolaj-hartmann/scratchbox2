@@ -85,7 +85,10 @@ static int initialize_server_address(void)
 	}
 	server_address.sun_family = AF_UNIX;
 	strcpy(server_address.sun_path, sock_path); /* it fits. */
-	server_addr_len = sizeof(sa_family_t) + sock_path_len + 1;
+	/* N.B. SUN_LEN(), not sizeof(sa_family_t)+len+1: on Darwin
+	 * sizeof(sa_family_t) is 1 (sa_len + sa_family), so the latter
+	 * would drop the string terminator from the address. */
+	server_addr_len = SUN_LEN(&server_address);
 	free(sock_path);
 
 	server_address_initialized = 1;
@@ -160,7 +163,7 @@ static int create_client_socket(void)
 	strcpy(client_address.sun_path, client_socket_path); /* it fits. */
 	unlink_nomap_nolog(client_socket_path); /* remove old socket, if any. */
 
-	client_addr_len = sizeof(sa_family_t) + sock_path_len + 1;
+	client_addr_len = SUN_LEN(&client_address);
 
 	if (bind_nomap_nolog(client_socket, (struct sockaddr*)&client_address, client_addr_len) < 0) {
 		SB_LOG(SB_LOGLEVEL_ERROR,

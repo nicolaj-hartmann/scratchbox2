@@ -237,6 +237,9 @@ install: install-noarch
 	$(Q)install -d -m 755 $(DESTDIR)$(libdir)/libsb2/wrappers
 	$(Q)install -m 755 $(OBJDIR)/wrappers/fakeroot $(DESTDIR)$(libdir)/libsb2/wrappers/fakeroot
 	$(Q)install -m 755 $(OBJDIR)/preload/libsb2.$(SHLIBEXT) $(DESTDIR)$(libdir)/libsb2/$(LIBSB2_SONAME_WEXT).$(SHLIBEXT).$(PACKAGE_VERSION)
+ifeq ($(shell uname -s),Darwin)
+	$(Q)ln -sf $(LIBSB2_SONAME_WEXT).$(SHLIBEXT).$(PACKAGE_VERSION) $(DESTDIR)$(libdir)/libsb2/libsb2.dylib
+endif
 	$(Q)install -m 755 $(OBJDIR)/utils/sb2dctl $(DESTDIR)$(libdir)/libsb2/sb2dctl
 	$(Q)install -m 755 $(OBJDIR)/utils/sb2-show $(DESTDIR)$(bindir)/sb2-show
 	$(Q)install -m 755 $(OBJDIR)/utils/sb2-monitor $(DESTDIR)$(bindir)/sb2-monitor
