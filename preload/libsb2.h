@@ -51,7 +51,12 @@
 #include <stdarg.h>
 #include <dirent.h>
 #include <string.h>
+#ifdef __APPLE__
+/* use the glob from sb2_mac_glob.h instead of the system version */
+#include "sb2_mac_glob.h"
+#else
 #include <glob.h>
+#endif
 #include <utime.h>
 #ifdef HAVE_FTS_H
 #include <fts.h>
@@ -73,10 +78,13 @@
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <sys/resource.h>
+#ifdef HAVE_OSX_XATTRS
+#include <sys/param.h>
+#include <sys/mount.h>
+#else
 #include <sys/vfs.h>
+#endif
 #include <sys/statvfs.h>
-
-#include <glob.h>
 
 #include <mapping.h>
 #include <sb2.h>

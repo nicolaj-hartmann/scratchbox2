@@ -47,6 +47,19 @@
 #define __execve	execve
 #define __waitpid	waitpid
 
+#ifdef __APPLE__
+#include <crt_externs.h>
+/* dylibs must not access "environ" directly on Darwin */
+#define __environ	(*_NSGetEnviron())
+#ifndef TEMP_FAILURE_RETRY
+#define TEMP_FAILURE_RETRY(expression) \
+  ({ long int __result; \
+     do __result = (long int) (expression); \
+     while (__result == -1L && errno == EINTR); \
+     __result; })
+#endif
+#endif
+
 /* To handle locking the same way as glibc does we would need to include
  * (now private) libc-lock.h, which would make things difficult. At the same
  * time it seems scratchbox2 has always been compiled without the

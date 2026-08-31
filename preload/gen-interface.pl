@@ -1101,7 +1101,12 @@ my $export_h_buffer =
 #include <stdarg.h>
 #include <dirent.h>
 #include <string.h>
+#ifdef __APPLE__
+/* use the glob from sb2_mac_glob.h instead of the system version */
+#include "sb2_mac_glob.h"
+#else
 #include <glob.h>
+#endif
 #include <utime.h>
 #include <spawn.h>
 #ifdef HAVE_FTS_H
@@ -1118,6 +1123,26 @@ my $export_h_buffer =
 #endif
 
 #include "mapping.h"
+
+#ifdef __APPLE__
+/* Darwin compatibility (see sb2.stat.h for struct stat64):
+ * glibc-isms used by the interface declarations. */
+#include <sys/param.h>
+#include <sys/mount.h>
+#define __SOCKADDR_ARG struct sockaddr *
+#define __CONST_SOCKADDR_ARG const struct sockaddr *
+#ifndef __OPEN_NEEDS_MODE
+#define __OPEN_NEEDS_MODE(mode) (((mode) & O_ACCMODE) != O_RDONLY)
+#endif
+#ifndef TEMP_FAILURE_RETRY
+#define TEMP_FAILURE_RETRY(expression) \\
+  (__extension__ \\
+    ({ long int __result; \\
+       do __result = (long int) (expression); \\
+       while (__result == -1L && errno == EINTR); \\
+       __result; }))
+#endif
+#endif
 
 #if (defined(PROPER_DIRENT) && (PROPER_DIRENT == 1))
 typedef const struct dirent *scandir_arg_t;
@@ -1136,7 +1161,9 @@ EOF
 
 my $syscallgate_c_buffer_head = <<"END";
 $generated_c_head
+#ifdef __linux__
 #include <asm-generic/unistd.h>
+#endif
 #include <sys/syscall.h>
 #include <unistd.h>
 

@@ -7,6 +7,7 @@
 
 #include <config.h>
 
+#include <libgen.h>
 #include <mapping.h>
 #include <sb2.h>
 
@@ -124,12 +125,15 @@ static const char *get_users_ld_library_path(const char **orig_env)
 }
 
 static char* elf_interp_to_libsb2_soname(const char* pt_interp) {
-	const char *interp = basename(pt_interp);
+	/* basename() may modify its argument on some platforms */
+	const char *slash = strrchr(pt_interp, '/');
+	const char *interp = slash ? (slash + 1) : pt_interp;
 	/* interp is always ld  */
 	const size_t interp_len = 2;
 
 	char *interp_token, *libsb2_soname;
-	char *interp_split = strdupa(interp);
+	char *interp_dup = strdup(interp);
+	char *interp_split = interp_dup;
 	char *interp_sans_ext = strsep(&interp_split, ".");
 	char *interp_end;
 
@@ -140,24 +144,30 @@ static char* elf_interp_to_libsb2_soname(const char* pt_interp) {
 				     + 1) * sizeof(char));
 	if (!libsb2_soname) abort();
 
-	interp_end = mempcpy(libsb2_soname, LIBSB2_NAME, strlen(LIBSB2_NAME));
+	memcpy(libsb2_soname, LIBSB2_NAME, strlen(LIBSB2_NAME));
+	interp_end = libsb2_soname + strlen(LIBSB2_NAME);
 
 	if (interp_sans_ext) {
 		while ((interp_token = strsep(&interp_sans_ext, "-"))) {
 			if (!strcmp(interp_token, "linux")) continue;
 
-			interp_end = mempcpy(interp_end, "-", 1);
-			interp_end = mempcpy(interp_end,
+			memcpy(interp_end, "-", 1);
+			interp_end += 1;
+			memcpy(interp_end,
 			       interp_token, strlen(interp_token));
+			interp_end += strlen(interp_token);
 		}
         } else {
-		interp_end = mempcpy(interp_end,
+		memcpy(interp_end,
 		       interp_token, strlen(interp_token));
+		interp_end += strlen(interp_token);
         }
 
         memcpy(interp_end,
 	      DYNAMIC_LIB_SUFFIX "." LIBSB2_SOVER,
 	       strlen(DYNAMIC_LIB_SUFFIX "." LIBSB2_SOVER) + 1);
+
+	free(interp_dup);
 
 	SB_LOG(SB_LOGLEVEL_DEBUG, "%s: libsb2_soname is %s", __func__,
 	       libsb2_soname);

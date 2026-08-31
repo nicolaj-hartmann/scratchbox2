@@ -23,15 +23,26 @@
 #include <sys/socket.h>
 #include <sys/un.h>
 
+#ifdef __APPLE__
+/* no inotify on macOS; sb2d then just does not auto-exit when the
+ * socket file is removed */
+#define SB2_NO_INOTIFY 1
+#else
 #include <sys/inotify.h>
+#endif
 
 #include "sb2_server.h"
 
 static struct sockaddr_un server_address;
 static socklen_t	server_addr_len;
 static int server_socket = -1;
+#ifndef SB2_NO_INOTIFY
 static int inotify_fd = -1;
 static int inotify_server_sock_dir_wd = -1;
+#else
+static int inotify_fd __attribute__((unused)) = -1;
+static int inotify_server_sock_dir_wd __attribute__((unused)) = -1;
+#endif
 static char *server_sock_dir = NULL;
 
 static void initialize_server_address(void)
@@ -87,11 +98,13 @@ void create_server_socket(void)
 	 * not be anything else in that subdir):
 	 * If a delete event arrives, it is most probably related removal
 	 * of server_socket */
+#ifndef SB2_NO_INOTIFY
 	inotify_fd = inotify_init();
 	inotify_server_sock_dir_wd = inotify_add_watch(inotify_fd,
 		server_sock_dir, IN_DELETE);
 	SB_LOG(SB_LOGLEVEL_DEBUG, "inotify_fd = %d, inotify_server_sock_dir_wd = %d",
 		inotify_fd, inotify_server_sock_dir_wd);
+#endif
 }
 
 void send_reply_to_client(struct sockaddr_un *client_address,
@@ -101,7 +114,7 @@ void send_reply_to_client(struct sockaddr_un *client_address,
 	ssize_t	sent_msg_size;
 
 	sent_msg_size = sendto(server_socket, reply, reply_size, 0,
-		client_address,
+		(struct sockaddr*)client_address,
 		sizeof(sa_family_t) + strlen(client_address->sun_path) + 1);
 	SB_LOG(SB_LOGLEVEL_DEBUG, "sendto => %d (%s)",
 		(int)sent_msg_size, client_address->sun_path);
@@ -117,9 +130,15 @@ int receive_command_from_server_socket(struct sockaddr_un *client_address,
 
 	FD_ZERO(&in_set);
 	FD_SET(server_socket, &in_set);
+#ifndef SB2_NO_INOTIFY
 	FD_SET(inotify_fd, &in_set);
+#endif
 
+#ifndef SB2_NO_INOTIFY
 	selected = select((server_socket < inotify_fd) ? (inotify_fd + 1) : (server_socket + 1),
+#else
+	selected = select(server_socket + 1,
+#endif
 		&in_set, NULL, NULL, NULL);
 	if (selected <= 0) {
 		SB_LOG(SB_LOGLEVEL_DEBUG, "%s: select returned %d?",
@@ -142,6 +161,7 @@ int receive_command_from_server_socket(struct sockaddr_un *client_address,
 		/* FIXME: If message is too small... */
 		return(RPC_COMMAND_RECEIVED);
 	}
+#ifndef SB2_NO_INOTIFY
 	if (FD_ISSET(inotify_fd, &in_set)) {
 		char eventbuf[50 * (sizeof(struct inotify_event) + 30)];
 		int eb_len, event_idx;
@@ -180,5 +200,6 @@ int receive_command_from_server_socket(struct sockaddr_un *client_address,
 			event_idx += sizeof(struct inotify_event) + ie->len;
 		}
 	}
+#endif
 	return(RECEIVE_FAILED_TRY_AGAIN);
 }

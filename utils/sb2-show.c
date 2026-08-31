@@ -14,7 +14,12 @@
 #include <sys/socket.h>
 #include <sys/resource.h>
 #include <sys/time.h>
+#ifdef __APPLE__
+#include <sys/param.h>
+#include <sys/mount.h>
+#else
 #include <sys/vfs.h>
+#endif
 #include <sys/statvfs.h>
 
 #include "exported.h"
@@ -764,9 +769,9 @@ static int cmd_verify_pathlist_mappings(const command_table_t *cmdp,
 		}
 
 		if (opts->opt_ignore_directories) {
-			struct stat64 statbuf;
+			struct stat statbuf;
 
-			if ((stat64(mapped_path, &statbuf) == 0) &&
+			if ((stat(mapped_path, &statbuf) == 0) &&
 			   S_ISDIR(statbuf.st_mode)) {
 				if (opts->opt_verbose)
 					printf("%s => %s: dir, ignored\n",

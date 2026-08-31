@@ -49,6 +49,10 @@ void sblog_printf_line_to_logfile(const char *file, int line,
 
 extern int open_nomap_nolog(const char *pathname, int flags, ...);
 
+#ifndef __OPEN_NEEDS_MODE
+#define __OPEN_NEEDS_MODE(mode) (((mode) & O_ACCMODE) != O_RDONLY)
+#endif
+
 int open_nomap_nolog(const char *pathname, int flags, ...)
 {
 	mode_t mode = 0;

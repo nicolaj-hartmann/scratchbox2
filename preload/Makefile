@@ -1,5 +1,5 @@
 objs := wrappers.o privatewrappers.o \
-	libsb2.o sb_l10n.o glob.o glob64.o \
+	libsb2.o sb_l10n.o glob.o glob64.o scratch_buffer_grow.o \
 	network.o \
 	execgates.o \
 	miscgates.o \
@@ -27,6 +27,8 @@ SHLIBEXT = so
 else
 LIBSB2_LIBS =
 SHLIBEXT = dylib
+# unresolved libc symbols (e.g. globfree) are resolved at load time
+LIBSB2_LDFLAGS = -undefined dynamic_lookup
 endif
 
 

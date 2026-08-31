@@ -10,7 +10,9 @@
 #include <errno.h>
 #include <stdint.h>
 #include <string.h>
+#ifdef __linux__
 #include <sys/sysmacros.h>
+#endif
 
 #include <sb2.h>
 #include <sb2_stat.h>

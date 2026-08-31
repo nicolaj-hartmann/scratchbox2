@@ -324,9 +324,9 @@ static void read_env_vars_from_dir(const char *envdir)
 
 static int file_is_empty(const char *filename)
 {
-	struct stat64 buf;
+	struct stat buf;
 
-	if (stat64(filename, &buf) != 0) return(0);
+	if (stat(filename, &buf) != 0) return(0);
 	if (S_ISREG(buf.st_mode) && (buf.st_size == 0)) return(1);
 	return(0);
 }
@@ -522,7 +522,7 @@ int main(int argc, char *argv[])
 		*/
 		DEBUG_MSG("2nd child\n");
 #ifdef __APPLE__
-		setpgrp(0, 0); /* change process group to
+		setpgid(0, 0); /* change process group to
 				* avoid signals*/
 #else
 		setpgrp();

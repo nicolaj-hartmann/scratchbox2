@@ -97,7 +97,12 @@
 
 #include <config.h>
 
+#ifdef __APPLE__
+/* macOS does not ship an <elf.h> */
+#include <sb2_elf.h>
+#else
 #include <elf.h>
+#endif
 #include <mapping.h>
 #include <string.h>
 #include <stdlib.h>
@@ -129,9 +134,15 @@
 # define ARRAY_SIZE(array) (sizeof (array) / sizeof ((array)[0]))
 #endif
 
-#if __BYTE_ORDER == __BIG_ENDIAN
+#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && \
+	(__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
 # define HOST_ELF_DATA ELFDATA2MSB
-#elif __BYTE_ORDER == __LITTLE_ENDIAN
+#elif defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && \
+	(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
+# define HOST_ELF_DATA ELFDATA2LSB
+#elif defined(__BYTE_ORDER) && __BYTE_ORDER == __BIG_ENDIAN
+# define HOST_ELF_DATA ELFDATA2MSB
+#elif defined(__BYTE_ORDER) && __BYTE_ORDER == __LITTLE_ENDIAN
 # define HOST_ELF_DATA ELFDATA2LSB
 #else
 # error Invalid __BYTE_ORDER
@@ -513,8 +524,16 @@ static enum binary_type inspect_binary(const char *filename,
 			ssize_t xattrsiz;
 			char buf[1];
 
+#ifdef __APPLE__
+			/* Darwin fgetxattr() takes additional
+			 * "position" and "options" parameters */
+			xattrsiz = fgetxattr(fd, "security.capability", buf,
+				0/*size=0: get size only, not value*/,
+				0/*position*/, 0/*options*/);
+#else
 			xattrsiz = fgetxattr(fd, "security.capability", buf,
 				0/*size=0: get size only, not value*/);
+#endif
 			if (xattrsiz <= 0) {
 				SB_LOG(SB_LOGLEVEL_DEBUG,
 					"%s: no capabilities (%s)",

@@ -27,7 +27,12 @@
 #include <config.h>
 #include <sys/socket.h>
 #include <sys/resource.h>
+#ifdef __APPLE__
+#include <sys/param.h>
+#include <sys/mount.h>
+#else
 #include <sys/vfs.h>
+#endif
 #include <sys/statvfs.h>
 
 #include "exported.h"

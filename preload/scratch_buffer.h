@@ -30,6 +30,18 @@
 #ifndef _SCRATCH_BUFFER_H
 #define _SCRATCH_BUFFER_H
 
+/* glibc internal helpers, missing on non-glibc platforms: */
+#ifndef __always_inline
+# define __always_inline inline __attribute__ ((__always_inline__))
+#endif
+#ifndef __glibc_likely
+# define __glibc_likely(cond)   __builtin_expect ((cond) != 0, 1)
+# define __glibc_unlikely(cond) __builtin_expect ((cond) != 0, 0)
+#endif
+#ifndef __glibc_alloc_size
+# define __glibc_alloc_size(...)
+#endif
+
 /* Scratch buffers with a default stack allocation and fallback to
    heap allocation.  It is expected that this function is used in this
    way:

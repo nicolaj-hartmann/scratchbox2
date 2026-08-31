@@ -12,6 +12,36 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#ifdef __APPLE__
+/*
+ * Darwin does not declare "struct stat64" in its headers, but
+ * libsystem_kernel still exports stat64(), fstat64(), lstat64() and
+ * fstatat64(), which use the same layout as struct stat (all fields
+ * are already 64-bit on 64-bit Darwin). Define a compatible type so
+ * that the glibc-style wrappers compile and work on macOS.
+ */
+struct stat64 {
+	dev_t		st_dev;
+	mode_t		st_mode;
+	nlink_t		st_nlink;
+	ino_t		st_ino;
+	uid_t		st_uid;
+	gid_t		st_gid;
+	dev_t		st_rdev;
+	struct timespec	st_atimespec;
+	struct timespec	st_mtimespec;
+	struct timespec	st_ctimespec;
+	struct timespec	st_birthtimespec;
+	off_t		st_size;
+	blkcnt_t	st_blocks;
+	blksize_t	st_blksize;
+	__uint32_t	st_flags;
+	__uint32_t	st_gen;
+	__int32_t	st_lspare;
+	__int64_t	st_qspare[2];
+};
+#endif
+
 extern int real_lstat(const char *path, struct stat *statbuf);
 extern int real_lstat64(const char *path, struct stat64 *statbuf);
 extern int real_stat(const char *path, struct stat *statbuf);

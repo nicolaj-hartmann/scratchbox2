@@ -7,7 +7,13 @@
 */
 
 #include <dirent.h>
+#ifdef __APPLE__
+/* the vendored glob.h (sb2_mac_glob.h, included by glob.c) is used
+ * instead of the system version */
+#include "sb2_mac_glob.h"
+#else
 #include <glob.h>
+#endif
 #include <sys/stat.h>
 
 #define dirent dirent64
@@ -26,6 +32,23 @@
 #define NO_GLOB_PATTERN_P 1
 
 #define COMPILE_GLOB64  1
+
+#ifdef __APPLE__
+/* macOS has no globfree64() at all. Free the array the same way the
+ * vendored glob code expects (gl_offs slots are skipped). */
+#include <stdlib.h>
+void globfree64(glob64_t *pglob)
+{
+	if (pglob->gl_pathv != NULL) {
+		size_t i;
+		for (i = 0; i < pglob->gl_pathc; i++)
+			free (pglob->gl_pathv[pglob->gl_offs + i]);
+		free (pglob->gl_pathv);
+		pglob->gl_pathv = NULL;
+	}
+	pglob->gl_pathc = 0;
+}
+#endif
 
 #include "glob.c"
 

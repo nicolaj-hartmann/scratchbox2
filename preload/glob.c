@@ -47,7 +47,13 @@
 */
 #include <dirent.h>
 
+#ifdef __APPLE__
+/* the vendored glob.h (sb2_mac_glob.h) is used instead of the system
+ * version; included below */
+#include "sb2_mac_glob.h"
+#else
 #include <glob.h>
+#endif
 #include <fcntl.h>
 #include <errno.h>
 #include <sys/types.h>
@@ -134,6 +140,23 @@
 #include <flexmember.h>
 #include <glob_internal.h>
 #include <scratch_buffer.h>
+
+#ifdef __APPLE__
+/* Darwin: there are no separate 64-bit stat/dirent variants, all
+ * stat() and readdir() functions already use 64-bit fields. Map the
+ * glibc-style names used in this file to the Darwin equivalents. */
+# undef struct_stat64
+# define struct_stat64          struct stat
+# undef GLOB_FSTATAT64
+# define GLOB_FSTATAT64         fstatat
+# define dirent64               dirent
+# define stat64                 stat
+# undef __readdir64
+# define __readdir64(dirp)      readdir ((dirp))
+# ifndef __xstat64
+#  define __xstat64(ver, file, buf) stat (file, buf)
+# endif
+#endif
 
 #ifndef __THROWNL /* SB2 - OS X Compat */
 # define __THROWNL
